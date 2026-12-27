@@ -27,6 +27,7 @@ local soundPlayer = require(Plugin.soundPlayer)
 local ignorePlaceIds = require(Plugin.ignorePlaceIds)
 local timeUtil = require(Plugin.timeUtil)
 local Theme = require(script.Theme)
+local parseAddress = require(script.parseAddress)
 
 local Page = require(script.Page)
 local Notifications = require(script.Components.Notifications)
@@ -343,6 +344,27 @@ function App:getHostAndPort()
 	return if #host > 0 then host else Config.defaultHost, if #port > 0 then port else Config.defaultPort
 end
 
+function App:setHostFromInput(text: string): string
+	local host, port, scheme = parseAddress(text)
+	if host == nil then
+		if text ~= self.host:getValue() then
+			self.setHost(text)
+		end
+		return text
+	end
+
+	if scheme ~= nil then
+		host = scheme .. "://" .. host
+	end
+	if host ~= self.host:getValue() then
+		self.setHost(host)
+	end
+	if port ~= nil then
+		self.setPort(port)
+	end
+	return host
+end
+
 function App:isSyncLockAvailable()
 	if #Players:GetPlayers() == 0 then
 		-- Team Create is not active, so no one can be holding the lock
@@ -616,10 +638,7 @@ function App:useRunningConnectionInfo()
 	end
 
 	Log.trace("Using connection info for play solo auto-connect")
-	local host, port = string.match(connectionInfo, "^(.+):(.-)$")
-
-	self.setHost(host)
-	self.setPort(port)
+	self:setHostFromInput(connectionInfo)
 end
 
 function App:startSession()
@@ -935,7 +954,9 @@ function App:render()
 
 					NotConnectedPage = createPageElement(AppStatus.NotConnected, {
 						host = self.host,
-						onHostChange = self.setHost,
+						onHostChange = function(text)
+							return self:setHostFromInput(text)
+						end,
 						port = self.port,
 						onPortChange = self.setPort,
 
